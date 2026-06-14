@@ -1,6 +1,7 @@
 import { getServerSession } from "next-auth";
 import { Redis } from "@upstash/redis";
 import { authOptions } from "@/lib/auth";
+export const maxDuration = 60;
 
 const redis = new Redis({
   url: process.env.UPSTASH_REDIS_REST_URL!,
