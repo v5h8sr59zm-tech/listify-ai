@@ -15,30 +15,18 @@ const CATEGORIES = [
 
 const FREE_LIMIT = 3;
 
-/* ── Score SEO ───────────────────────────────────────────────────
-   Calcule un score 0-100 basé sur longueur titre, mots-clés, bullets
-   ─────────────────────────────────────────────────────────────── */
 function calcSeoScore(title: string, bullets: string[], description: string, platform: string): number {
   let score = 0;
-
-  // Titre
   if (title.length > 0) score += 20;
   if (platform === "etsy" && title.length >= 80 && title.length <= 140) score += 20;
   else if (platform === "amazon" && title.length >= 100 && title.length <= 200) score += 20;
   else if (title.length >= 40) score += 10;
-
-  // Séparateurs dans le titre (·, -, ,)
   const separators = (title.match(/[·\-,]/g) || []).length;
   if (separators >= 2) score += 10;
-
-  // Bullet points
   if (bullets.length >= 3) score += 15;
   if (bullets.length >= 5) score += 10;
-
-  // Description
   if (description.length > 100) score += 15;
   if (description.length > 300) score += 10;
-
   return Math.min(score, 100);
 }
 
@@ -47,7 +35,6 @@ function SeoScore({ score }: { score: number }) {
   const bg = score >= 80 ? "bg-green-50 border-green-200" : score >= 50 ? "bg-orange-50 border-orange-200" : "bg-red-50 border-red-200";
   const barColor = score >= 80 ? "bg-green-500" : score >= 50 ? "bg-orange-500" : "bg-red-500";
   const label = score >= 80 ? "Excellent" : score >= 60 ? "Good" : score >= 40 ? "Average" : "Needs work";
-
   return (
     <div className={`rounded-xl border p-4 ${bg}`}>
       <div className="flex items-center justify-between mb-2">
@@ -147,38 +134,46 @@ export default function GeneratePage() {
     setTimeout(() => setCopied(null), 2000);
   };
 
+  // Parse le résultat — gère à la fois l'ancien format et le nouveau **Title:** **Bullet Points:** etc.
   const parseResult = (text: string) => {
     if (!text) return { title: "", bullets: [], description: "", tags: "" };
     const lines = text.split("\n").filter((l) => l.trim());
     let title = "", bullets: string[] = [], description = "", tags = "";
     let currentSection = "";
+
     for (const line of lines) {
-      const lower = line.toLowerCase();
-      if (lower.includes("titre") || lower.includes("title")) {
+      const trimmed = line.trim();
+      const lower = trimmed.toLowerCase();
+
+      // Détecte les headers de section (avec ou sans **)
+      if (lower.includes("title") || lower.includes("titre")) {
         currentSection = "title";
-        const val = line.split(":").slice(1).join(":").trim();
-        if (val) title = val;
+        // Enlève le header et garde la valeur si elle est sur la même ligne
+        const val = trimmed.replace(/^\*?\*?[^:]*:\*?\*?\s*/i, "").trim();
+        if (val && !val.startsWith("*")) title = val;
       } else if (lower.includes("bullet") || lower.includes("point")) {
         currentSection = "bullets";
       } else if (lower.includes("description")) {
         currentSection = "description";
-        const val = line.split(":").slice(1).join(":").trim();
-        if (val) description += val + " ";
+        const val = trimmed.replace(/^\*?\*?[^:]*:\*?\*?\s*/i, "").trim();
+        if (val && !val.startsWith("*")) description += val + " ";
       } else if (lower.includes("tag")) {
         currentSection = "tags";
-        const val = line.split(":").slice(1).join(":").trim();
-        if (val) tags = val;
+        const val = trimmed.replace(/^\*?\*?[^:]*:\*?\*?\s*/i, "").trim();
+        if (val && !val.startsWith("*")) tags = val;
       } else if (currentSection === "title" && !title) {
-        title = line;
-      } else if (currentSection === "bullets" && (line.startsWith("-") || line.startsWith("•") || line.match(/^\d\./))) {
-        bullets.push(line.replace(/^[-•\d.]\s*/, "").trim());
-      } else if (currentSection === "description") {
-        description += line + " ";
-      } else if (currentSection === "tags") {
-        tags += line;
+        title = trimmed;
+      } else if (currentSection === "bullets" && (trimmed.startsWith("•") || trimmed.startsWith("-") || trimmed.startsWith("*") || trimmed.match(/^\d\./))) {
+        const clean = trimmed.replace(/^[•\-\*\d.]\s*/, "").trim();
+        if (clean) bullets.push(clean);
+      } else if (currentSection === "description" && !trimmed.startsWith("**")) {
+        description += trimmed + " ";
+      } else if (currentSection === "tags" && !trimmed.startsWith("**")) {
+        tags += trimmed;
       }
     }
-    return { title: title.replace(/\*\*/g, ""), bullets, description: description.trim(), tags };
+
+    return { title: title.replace(/\*\*/g, ""), bullets, description: description.trim(), tags: tags.replace(/\*\*/g, "") };
   };
 
   const parsed = result ? parseResult(result) : null;
@@ -225,7 +220,6 @@ export default function GeneratePage() {
           <p className="text-gray-400 text-sm">SEO-optimized for Etsy & Amazon in 30 seconds</p>
         </div>
 
-        {/* Paywall modal */}
         {limitReached && !isPaid && (
           <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
             <div className="bg-white rounded-2xl p-8 max-w-md w-full shadow-2xl">
@@ -255,10 +249,7 @@ export default function GeneratePage() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
 
-          {/* ── Left column ──────────────────────────────────── */}
           <div className="space-y-5">
-
-            {/* Platform */}
             <div className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm">
               <label className="text-gray-500 text-xs font-semibold uppercase tracking-widest block mb-3">Platform</label>
               <div className="grid grid-cols-2 gap-2">
@@ -271,7 +262,6 @@ export default function GeneratePage() {
               </div>
             </div>
 
-            {/* Photo upload */}
             <div className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm">
               <label className="text-gray-500 text-xs font-semibold uppercase tracking-widest block mb-3">Analyze a photo</label>
               <label className="flex flex-col items-center justify-center w-full h-28 border-2 border-dashed border-gray-200 rounded-xl cursor-pointer hover:border-orange-400 hover:bg-orange-50 transition-all">
@@ -301,7 +291,6 @@ export default function GeneratePage() {
               </label>
             </div>
 
-            {/* Category + Fields */}
             <div className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm space-y-5">
               <div>
                 <label className="text-gray-500 text-xs font-semibold uppercase tracking-widest block mb-3">Category</label>
@@ -314,7 +303,6 @@ export default function GeneratePage() {
                   ))}
                 </div>
               </div>
-
               <div>
                 <label className="text-gray-500 text-xs font-semibold uppercase tracking-widest block mb-2">
                   Product name
@@ -324,7 +312,6 @@ export default function GeneratePage() {
                   className="w-full bg-gray-50 border border-gray-200 rounded-xl p-3.5 text-gray-900 placeholder-gray-300 focus:outline-none focus:border-orange-400 focus:bg-white transition-all text-sm"
                   value={productName} onChange={(e) => setProductName(e.target.value)} />
               </div>
-
               <div>
                 <label className="text-gray-500 text-xs font-semibold uppercase tracking-widest block mb-2">
                   Details
@@ -353,7 +340,6 @@ export default function GeneratePage() {
             </button>
           </div>
 
-          {/* ── Right column — Result ─────────────────────────── */}
           <div>
             {!result && !loading && (
               <div className="h-full min-h-64 flex flex-col items-center justify-center text-center p-8 border-2 border-dashed border-gray-200 rounded-2xl bg-white">
@@ -390,7 +376,6 @@ export default function GeneratePage() {
                   </button>
                 </div>
 
-                {/* SEO Score */}
                 <SeoScore score={seoScore} />
 
                 {parsed.title && (
@@ -449,7 +434,7 @@ export default function GeneratePage() {
                       <span className="text-orange-500 text-xs font-bold uppercase tracking-wider">
                         Etsy Tags
                         <span className="ml-2 text-gray-300 font-normal normal-case">
-                          {parsed.tags.split(",").filter(t => t.trim()).length}/13
+                          {parsed.tags.split(",").filter((t: string) => t.trim()).length}/13
                         </span>
                       </span>
                       <button onClick={() => copyText(parsed.tags, "tags")} className="text-xs text-gray-400 hover:text-orange-500 font-semibold">
@@ -457,7 +442,7 @@ export default function GeneratePage() {
                       </button>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      {parsed.tags.split(",").map((tag, i) => (
+                      {parsed.tags.split(",").map((tag: string, i: number) => (
                         <span key={i} className="bg-orange-50 text-orange-600 text-xs px-2.5 py-1 rounded-lg border border-orange-100 font-medium">
                           {tag.trim()}
                         </span>
@@ -466,7 +451,6 @@ export default function GeneratePage() {
                   </div>
                 )}
 
-                {/* Save to dashboard link */}
                 <div className="flex items-center justify-center pt-2">
                   <a href="/dashboard" className="text-xs text-gray-400 hover:text-orange-500 transition-colors font-semibold">
                     View all my listings →

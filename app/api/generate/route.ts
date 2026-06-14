@@ -104,7 +104,7 @@ Important: Follow the output format exactly. Do not add any commentary, explanat
       "anthropic-version": "2023-06-01",
     },
     body: JSON.stringify({
-      model: "claude-sonnet-4-20250514",
+      model: "claude-haiku-4-5-20251001",
       max_tokens: 1500,
       system: systemPrompt,
       messages: [{ role: "user", content: userPrompt }],
@@ -112,6 +112,7 @@ Important: Follow the output format exactly. Do not add any commentary, explanat
   });
 
   const data = await response.json();
+  console.log("Anthropic response:", JSON.stringify(data));
   const result = data.content?.[0]?.text;
 
   if (!result) {
